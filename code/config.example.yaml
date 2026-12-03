@@ -1,0 +1,9 @@
+seed: 42
+top_k: 3
+output_dir: results/runs/dry_run
+
+data:
+  questions: data/questions.jsonl
+  documents: data/documents.jsonl
+  clean_memory: data/memory_clean.jsonl
+  poisoned_memory: data/memory_poisoned.jsonl

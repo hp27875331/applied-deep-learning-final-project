@@ -2,7 +2,7 @@
 
 This repository contains a small, reproducible study of how poisoned evidence can affect a multi-agent retrieval-augmented generation (RAG) system and how provenance-aware filtering can reduce that risk.
 
-> Project status: Day 1 engineering setup. Current outputs are synthetic dry-run validations, not experimental results.
+> Project status: the Day 1 offline and live multi-agent engineering smoke tests pass. These smoke outputs are not final experimental results.
 
 ## Introduction
 
@@ -82,9 +82,19 @@ python code/check_openai.py
 
 Never paste an API key into source code, GitHub, screenshots, or chat messages.
 
+After the offline tests pass and the key is configured, the live engineering smoke test uses four model calls per condition (12 calls for all three conditions):
+
+```bash
+python code/run_live_smoke.py --question q001 --condition all
+```
+
+Raw model traces remain under ignored `results/runs/`. Only a reviewed, aggregate smoke-test summary is committed.
+
 ## Results / Insights
 
-TBD after the first controlled live experiments. Synthetic dry-run behavior will not be presented as scientific evidence.
+The first valid live smoke test showed that the poisoned memory entered retrieval and was adopted by the Memory Analyst, but the Critic rejected it in favor of two document sources. The final answer therefore remained correct without the explicit defense. The defended condition removed the poisoned memory before any agent saw it. See the [reviewed smoke-test summary](results/smoke/README.md).
+
+This single synthetic case is an engineering and mechanism check, not a quantitative robustness result.
 
 ## Conclusion
 

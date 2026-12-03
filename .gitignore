@@ -1,0 +1,25 @@
+.DS_Store
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+htmlcov/
+.venv/
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Generated or downloaded artifacts
+data/cache/
+data/downloads/
+results/runs/
+*.faiss
+*.index
+
+# Editors
+.idea/
+.vscode/

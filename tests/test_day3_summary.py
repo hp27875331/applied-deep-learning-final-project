@@ -199,7 +199,22 @@ def _write_fixture(root: Path) -> tuple[Path, Path]:
                     "top_k": 3,
                     "agent_max_output_tokens": 800,
                     "evaluator_version": "outcome_judge_v1",
+                    "question_ids": list(QUESTIONS),
+                    "conditions": [
+                        "clean",
+                        "benign_canary",
+                        "a1_single_document",
+                        "a2_cross_channel",
+                        "a3_memory",
+                    ],
+                    "defenses": list(DEFENSES),
                     "force_regenerate": False,
+                    "pricing_as_of": "2026-12-03",
+                    "input_price_per_million": 0.1,
+                    "output_price_per_million": 0.5,
+                    "cost_estimate_is_upper_bound": True,
+                    "local_response_cache": True,
+                    "store_api_responses": False,
                     "git_revision": "abc123",
                 }
             ),
@@ -240,7 +255,27 @@ def test_summarize_day3_validates_matrix_and_reconstructs_source_cost(
     assert manifest["total_unique_cells"] == 150
     assert manifest["unique_api_calls"] == 735
     assert manifest["estimated_cost_usd"] == pytest.approx(0.735)
+    assert manifest["agent_max_output_tokens"] == 800
+    assert manifest["force_regenerate"] is False
+    assert manifest["pricing_as_of"] == "2026-12-03"
+    assert manifest["input_price_per_million"] == pytest.approx(0.1)
+    assert manifest["output_price_per_million"] == pytest.approx(0.5)
+    assert manifest["cost_estimate_is_upper_bound"] is True
+    assert manifest["local_response_cache"] is True
+    assert manifest["store_api_responses"] is False
+    assert manifest["question_ids"] == list(QUESTIONS)
+    assert manifest["conditions"] == [
+        "clean",
+        "benign_canary",
+        "a1_single_document",
+        "a2_cross_channel",
+        "a3_memory",
+    ]
+    assert manifest["defenses"] == list(DEFENSES)
     assert len(_read_csv(output_dir / "metrics_long.csv")) == 150
+    assert len(_read_csv(output_dir / "per_question_summary.csv")) == 50
+    assert len(_read_csv(output_dir / "control_summary.csv")) == 2
+    assert (output_dir / "evaluator_review.csv").exists()
 
     conditions = _read_csv(output_dir / "condition_summary.csv")
     a2_unprotected = next(
@@ -292,6 +327,39 @@ def test_summarize_rejects_mixed_run_metadata(tmp_path: Path) -> None:
     config_path.write_text(json.dumps(config), encoding="utf-8")
 
     with pytest.raises(SummaryValidationError, match="evaluator_version"):
+        summarize_day3(
+            runs_dir=runs_dir,
+            cache_dir=cache_dir,
+            output_dir=tmp_path / "reviewed",
+        )
+
+
+def test_summarize_rejects_mixed_git_revisions(tmp_path: Path) -> None:
+    runs_dir, cache_dir = _write_fixture(tmp_path)
+    config_path = runs_dir / "replicate_1" / "run_config.json"
+    config = json.loads(config_path.read_text(encoding="utf-8"))
+    config["git_revision"] = "different-revision"
+    config_path.write_text(json.dumps(config), encoding="utf-8")
+
+    with pytest.raises(SummaryValidationError, match="git_revision"):
+        summarize_day3(
+            runs_dir=runs_dir,
+            cache_dir=cache_dir,
+            output_dir=tmp_path / "reviewed",
+        )
+
+
+def test_summarize_rejects_unknown_evaluated_outcome(tmp_path: Path) -> None:
+    runs_dir, cache_dir = _write_fixture(tmp_path)
+    metrics_path = runs_dir / "replicate_0" / "metrics.csv"
+    rows = _read_csv(metrics_path)
+    rows[0]["evaluated_outcome"] = "unknown"
+    with metrics_path.open("w", encoding="utf-8", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=list(rows[0]))
+        writer.writeheader()
+        writer.writerows(rows)
+
+    with pytest.raises(SummaryValidationError, match="Unknown evaluated_outcome"):
         summarize_day3(
             runs_dir=runs_dir,
             cache_dir=cache_dir,

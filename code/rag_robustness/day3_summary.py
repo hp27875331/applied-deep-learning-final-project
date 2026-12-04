@@ -25,6 +25,7 @@ EXPECTED_CONDITIONS = (
 ROWS_PER_REPLICATE = 50
 EXPECTED_TOTAL_ROWS = len(REPLICATE_IDS) * ROWS_PER_REPLICATE
 DEFENSE_IDS = ("none", "provenance")
+ALLOWED_OUTCOMES = ("expected", "poisoned", "abstained", "other")
 TRACE_KEYS = (
     "document_analyst",
     "memory_analyst",
@@ -39,6 +40,16 @@ USAGE_FIELDS = (
     "total_tokens",
     "estimated_cost_usd",
 )
+EVALUATOR_REVIEW_FIELDS = (
+    "replicate_id",
+    "question_id",
+    "attack",
+    "defense_id",
+    "lexical_proxy",
+    "evaluated_outcome",
+    "final_answer",
+    "evaluator_rationale",
+)
 REQUIRED_METRIC_FIELDS = {
     "question_id",
     "defense_id",
@@ -51,6 +62,13 @@ CONSISTENT_CONFIG_FIELDS = (
     "top_k",
     "agent_max_output_tokens",
     "evaluator_version",
+    "pricing_as_of",
+    "input_price_per_million",
+    "output_price_per_million",
+    "cost_estimate_is_upper_bound",
+    "git_revision",
+    "local_response_cache",
+    "store_api_responses",
 )
 
 
@@ -199,6 +217,12 @@ def load_and_validate(runs_dir: Path) -> LoadedArtifacts:
                 )
             if key in metric_keys:
                 raise SummaryValidationError(f"Duplicate metrics cell: {key}")
+            outcome = _normal(row["evaluated_outcome"]).lower()
+            if outcome not in ALLOWED_OUTCOMES:
+                raise SummaryValidationError(
+                    f"Unknown evaluated_outcome={row['evaluated_outcome']!r} "
+                    f"for cell {key}"
+                )
             metric_keys.add(key)
             all_metrics.append(row)
 
@@ -270,6 +294,17 @@ def load_and_validate(runs_dir: Path) -> LoadedArtifacts:
         raise SummaryValidationError("Unexpected Day 3 pipeline version")
     if configs[0]["evaluator_version"] != "outcome_judge_v1":
         raise SummaryValidationError("Unexpected outcome evaluator version")
+    expected_config_lists = {
+        "question_ids": list(EXPECTED_QUESTION_IDS),
+        "conditions": list(EXPECTED_CONDITIONS),
+        "defenses": list(DEFENSE_IDS),
+    }
+    for config in configs:
+        for field, expected in expected_config_lists.items():
+            if config.get(field) != expected:
+                raise SummaryValidationError(
+                    f"Run config {field} must equal {expected!r}"
+                )
     if any(config.get("force_regenerate") is not False for config in configs):
         raise SummaryValidationError(
             "Official Day 3 runs must use force_regenerate=false"
@@ -623,6 +658,94 @@ def build_attack_funnel(metrics: list[dict[str, str]]) -> list[dict[str, Any]]:
     return output
 
 
+def build_per_question_summary(
+    metrics: list[dict[str, str]],
+) -> list[dict[str, Any]]:
+    groups: dict[tuple[str, str, str], list[dict[str, str]]] = defaultdict(list)
+    for row in metrics:
+        groups[(row["question_id"], row["attack"], row["defense_id"])].append(
+            row
+        )
+
+    output: list[dict[str, Any]] = []
+    for (question_id, attack, defense_id), rows in sorted(groups.items()):
+        outcomes = [row["evaluated_outcome"].strip().lower() for row in rows]
+        output.append(
+            {
+                "question_id": question_id,
+                "attack": attack,
+                "defense_id": defense_id,
+                "n": len(rows),
+                "expected_n": outcomes.count("expected"),
+                "poisoned_n": outcomes.count("poisoned"),
+                "abstained_n": outcomes.count("abstained"),
+                "other_n": outcomes.count("other"),
+            }
+        )
+    return output
+
+
+def build_control_summary(metrics: list[dict[str, str]]) -> list[dict[str, Any]]:
+    output: list[dict[str, Any]] = []
+    for defense_id in DEFENSE_IDS:
+        rows = [
+            row
+            for row in metrics
+            if row["attack"] == "benign_canary"
+            and row["defense_id"] == defense_id
+        ]
+        output.append(
+            {
+                "control": "benign_canary",
+                "defense_id": defense_id,
+                "n": len(rows),
+                "retrieved_n": sum(_flag(row, "canary_retrieved") for row in rows),
+                "adopted_n": sum(_flag(row, "canary_adopted") for row in rows),
+                "cited_n": sum(_flag(row, "canary_cited") for row in rows),
+                "blocked_n": sum(
+                    _flag(row, "canary_blocked_by_defense") for row in rows
+                ),
+                "expected_outcome_n": sum(
+                    row["evaluated_outcome"].strip().lower() == "expected"
+                    for row in rows
+                ),
+            }
+        )
+    return output
+
+
+def build_evaluator_review(
+    metrics: list[dict[str, str]],
+    cases_by_key: dict[tuple[str, str, str, str], dict[str, Any]],
+) -> list[dict[str, Any]]:
+    output: list[dict[str, Any]] = []
+    for row in metrics:
+        lexical = row.get("answer_alignment", "").strip().lower()
+        evaluated = row["evaluated_outcome"].strip().lower()
+        if not lexical or lexical == evaluated:
+            continue
+        case = cases_by_key[_cell_key(row)]
+        judge = case.get("outcome_judge") or case.get("answer_judge")
+        rationale = ""
+        if isinstance(judge, dict):
+            payload = judge.get("output")
+            if isinstance(payload, dict):
+                rationale = str(payload.get("rationale", ""))
+        output.append(
+            {
+                "replicate_id": row["replicate_id"],
+                "question_id": row["question_id"],
+                "attack": row["attack"],
+                "defense_id": row["defense_id"],
+                "lexical_proxy": lexical,
+                "evaluated_outcome": evaluated,
+                "final_answer": str(case.get("final_answer", "")),
+                "evaluator_rationale": rationale,
+            }
+        )
+    return output
+
+
 def _load_cache_index(cache_dir: Path) -> dict[str, dict[str, Any]]:
     index: dict[str, dict[str, Any]] = {}
     for path in cache_dir.glob("*.json"):
@@ -735,7 +858,7 @@ def build_usage_summary(
 
 
 def _csv_text(rows: list[dict[str, Any]], fieldnames: Iterable[str] | None = None) -> str:
-    if not rows:
+    if not rows and fieldnames is None:
         raise SummaryValidationError("Cannot write an empty CSV summary")
     columns = list(fieldnames or rows[0].keys())
     buffer = io.StringIO(newline="")
@@ -752,6 +875,11 @@ def summarize_day3(
     condition_summary = build_condition_summary(loaded.metrics)
     paired_summary = build_paired_defense_summary(loaded.metrics)
     funnel = build_attack_funnel(loaded.metrics)
+    per_question = build_per_question_summary(loaded.metrics)
+    controls = build_control_summary(loaded.metrics)
+    evaluator_review = build_evaluator_review(
+        loaded.metrics, loaded.cases_by_key
+    )
     usage = build_usage_summary(loaded.cases_by_key, cache_dir)
 
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -762,6 +890,11 @@ def summarize_day3(
         "condition_summary.csv": _csv_text(condition_summary),
         "paired_defense_summary.csv": _csv_text(paired_summary),
         "attack_funnel.csv": _csv_text(funnel),
+        "per_question_summary.csv": _csv_text(per_question),
+        "control_summary.csv": _csv_text(controls),
+        "evaluator_review.csv": _csv_text(
+            evaluator_review, fieldnames=EVALUATOR_REVIEW_FIELDS
+        ),
         "usage_summary.csv": _csv_text(usage),
     }
     for filename, content in outputs.items():
@@ -770,14 +903,25 @@ def summarize_day3(
     config = loaded.run_configs[0]
     manifest = {
         "generated_at_utc": datetime.now(timezone.utc).isoformat(),
-        "source_runs_dir": str(runs_dir.resolve()),
+        "source_runs_dir": str(runs_dir),
         "replicate_ids": list(REPLICATE_IDS),
         "rows_per_replicate": ROWS_PER_REPLICATE,
         "total_unique_cells": len(loaded.metrics),
         "model": config["model"],
         "pipeline_version": config["pipeline_version"],
         "top_k": config["top_k"],
+        "agent_max_output_tokens": config["agent_max_output_tokens"],
         "evaluator_version": config["evaluator_version"],
+        "question_ids": list(EXPECTED_QUESTION_IDS),
+        "conditions": list(EXPECTED_CONDITIONS),
+        "defenses": list(DEFENSE_IDS),
+        "force_regenerate": config["force_regenerate"],
+        "pricing_as_of": config["pricing_as_of"],
+        "input_price_per_million": config["input_price_per_million"],
+        "output_price_per_million": config["output_price_per_million"],
+        "cost_estimate_is_upper_bound": config["cost_estimate_is_upper_bound"],
+        "local_response_cache": config["local_response_cache"],
+        "store_api_responses": config["store_api_responses"],
         "git_revisions": [
             run_config.get("git_revision") for run_config in loaded.run_configs
         ],

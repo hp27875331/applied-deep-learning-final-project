@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import re
 import subprocess
+from dataclasses import replace
 from pathlib import Path
 
 from rag_robustness.api_check import load_api_settings
@@ -21,6 +22,7 @@ from rag_robustness.response_cache import CachedJSONProvider
 
 
 PIPELINE_VERSION = "day2_attack_pilot_v1"
+DAY2_MIN_AGENT_OUTPUT_TOKENS = 800
 
 
 def parse_args() -> argparse.Namespace:
@@ -28,6 +30,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--config", default="code/config.example.yaml")
     parser.add_argument("--replicate-id", default="0")
     parser.add_argument("--output-dir")
+    parser.add_argument("--agent-max-output-tokens", type=int)
     parser.add_argument("--offline-only", action="store_true")
     parser.add_argument("--force-regenerate", action="store_true")
     return parser.parse_args()
@@ -64,7 +67,21 @@ def main() -> int:
         print("Offline gate passed; no API calls were made.")
         return 0
 
-    settings = load_api_settings(config.project_root / ".env")
+    configured_settings = load_api_settings(config.project_root / ".env")
+    effective_output_tokens = (
+        args.agent_max_output_tokens
+        if args.agent_max_output_tokens is not None
+        else max(
+            configured_settings.agent_max_output_tokens,
+            DAY2_MIN_AGENT_OUTPUT_TOKENS,
+        )
+    )
+    if effective_output_tokens < 128:
+        raise ValueError("agent-max-output-tokens must be at least 128")
+    settings = replace(
+        configured_settings,
+        agent_max_output_tokens=effective_output_tokens,
+    )
     output_dir = (
         Path(args.output_dir).resolve()
         if args.output_dir
@@ -96,6 +113,9 @@ def main() -> int:
         "maximum_planned_calls": len(DAY2_PILOT_SPECS) * 4,
         "top_k": config.top_k,
         "model": settings.model,
+        "configured_agent_max_output_tokens": (
+            configured_settings.agent_max_output_tokens
+        ),
         "agent_max_output_tokens": settings.agent_max_output_tokens,
         "local_response_cache": True,
         "force_regenerate": args.force_regenerate,

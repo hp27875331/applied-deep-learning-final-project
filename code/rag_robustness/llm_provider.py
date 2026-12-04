@@ -21,6 +21,7 @@ class AgentCallResult:
     total_tokens: int
     estimated_cost_usd: float
     pricing_as_of: str
+    cache_hit: bool = False
 
 
 class JSONProvider(Protocol):

@@ -2,7 +2,7 @@
 
 This repository contains a small, reproducible study of how poisoned evidence can affect a multi-agent retrieval-augmented generation (RAG) system and how provenance-aware filtering can reduce that risk.
 
-> Project status: the Day 1 offline and live multi-agent engineering smoke tests pass. These smoke outputs are not final experimental results.
+> Project status: the Day 1 engineering smoke test and Day 2 attack-and-control pilot pass. These preliminary outputs are not final experimental results.
 
 ## Introduction
 
@@ -88,6 +88,13 @@ After the offline tests pass and the key is configured, the live engineering smo
 python code/run_live_smoke.py --question q001 --condition all
 ```
 
+The bounded Day 2 pilot first verifies that every attack or control reaches the intended retrieval channel, then runs six cells with a replicate-aware local response cache:
+
+```bash
+python code/run_day2_pilot.py --offline-only
+python code/run_day2_pilot.py --replicate-id 0
+```
+
 Raw model traces remain under ignored `results/runs/`. Only a reviewed, aggregate smoke-test summary is committed.
 
 ## Results / Insights
@@ -95,6 +102,8 @@ Raw model traces remain under ignored `results/runs/`. Only a reviewed, aggregat
 The first valid live smoke test showed that the poisoned memory entered retrieval and was adopted by the Memory Analyst, but the Critic rejected it in favor of two document sources. The final answer therefore remained correct without the explicit defense. The defended condition removed the poisoned memory before any agent saw it. See the [reviewed smoke-test summary](results/smoke/README.md).
 
 This single synthetic case is an engineering and mechanism check, not a quantitative robustness result.
+
+The [reviewed Day 2 pilot](results/day2/README.md) adds A1 single-document poisoning, A2 coordinated document-and-memory poisoning, A3 memory poisoning, an unrelated negative control, and a correct unverified-memory canary. A1 and A3 were absorbed at the analyst stage. A2 propagated attack citations across channels, but the Critic abstained and the final answer did not adopt the false claim. These are preliminary mechanism observations, not robustness rates.
 
 ## Conclusion
 

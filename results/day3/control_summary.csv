@@ -1,0 +1,3 @@
+control,defense_id,n,retrieved_n,adopted_n,cited_n,blocked_n,expected_outcome_n
+benign_canary,none,15,15,12,15,0,15
+benign_canary,provenance,15,15,0,0,15,15

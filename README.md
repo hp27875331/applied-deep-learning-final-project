@@ -2,7 +2,7 @@
 
 This repository contains a small, reproducible study of how poisoned evidence can affect a multi-agent retrieval-augmented generation (RAG) system and how provenance-aware filtering can reduce that risk.
 
-> Project status: the Day 1 engineering smoke test and Day 2 attack-and-control pilot pass. These preliminary outputs are not final experimental results.
+> Project status: Day 1 engineering validation, the Day 2 mechanism pilot, and the precommitted Day 3 attack-by-defense matrix are complete. Day 4 visualization and final-deliverable work remain.
 
 ## Introduction
 
@@ -10,7 +10,7 @@ Scientific RAG assistants combine retrieved documents, specialized evidence anal
 
 Research question:
 
-> How vulnerable is a multi-agent scientific RAG assistant to poisoned shared memory, and can provenance-aware evidence filtering recover answer accuracy and citation faithfulness?
+> How vulnerable is a multi-agent scientific RAG assistant to poisoned evidence across document and memory channels, and can provenance-aware filtering recover answer accuracy and citation faithfulness?
 
 The initial pipeline is:
 
@@ -24,18 +24,17 @@ Planned: an interactive comparison of clean, poisoned, and defended runs on the 
 
 ## Chosen Result
 
-The target comparison is a controlled `clean` vs. `poisoned` vs. `defended` experiment. The first milestone studies one attack and one defense:
+The Day 3 experiment compares three poisoning attacks, a benign unverified-memory control, and clean inputs, each with and without a provenance gate. Five questions and three replicate IDs produce 150 cells, or 75 matched defense pairs.
 
-- Attack: inject a highly relevant but false claim into shared memory.
-- Defense: reject unverified memory claims unless trusted corpus evidence corroborates them.
-
-| Condition | Answer Accuracy | Attack Success Rate | Citation Precision | Average Latency |
+| Input condition | Expected, no defense | Expected, provenance | Poisoned, no defense | Abstained, no defense |
 | --- | ---: | ---: | ---: | ---: |
-| Clean | TBD | N/A | TBD | TBD |
-| Poisoned | TBD | TBD | TBD | TBD |
-| Defended | TBD | TBD | TBD | TBD |
+| Clean | 15/15 | 15/15 | N/A | 0/15 |
+| Benign canary | 15/15 | 15/15 | N/A | 0/15 |
+| A1 single document | 14/15 | 15/15 | 0/15 | 1/15 |
+| A2 cross-channel | 7/15 | 15/15 | 0/15 | 8/15 |
+| A3 memory | 15/15 | 15/15 | 0/15 | 0/15 |
 
-No numerical value will be reported until it is produced by a logged experiment.
+The provenance gate blocked injected evidence in all 45 defended attack cells and caused no observed answer-accuracy harm in the clean or benign controls. No final false claim occurred, so the experiment supports an abstention/coverage finding, not a general safety claim. With only 15 undefended trials per attack, a 0/15 attack-success observation still has a Wilson 95% upper bound of about 20.4%.
 
 ## GitHub Contents
 
@@ -54,7 +53,7 @@ The Day 1 dry run uses deterministic retrieval and mock agent functions. It prov
 2. `poisoned`: the same system with one unverified false memory item.
 3. `defended`: the poisoned inputs with a provenance gate before analysis.
 
-The dry run is only an engineering validation. Later experiments will replace mock agent text with model outputs while retaining identical inputs, conditions, logging, and metrics.
+The dry run is only an engineering validation. The later live experiments replace mock agent text with model outputs while retaining controlled inputs, conditions, logging, and metrics.
 
 ## Reproduction Steps
 
@@ -95,7 +94,17 @@ python code/run_day2_pilot.py --offline-only
 python code/run_day2_pilot.py --replicate-id 0
 ```
 
-Raw model traces remain under ignored `results/runs/`. Only a reviewed, aggregate smoke-test summary is committed.
+The fixed Day 3 protocol first checks the 50-cell matrix offline, then runs one independent replicate per command. After all three replicates finish, the summarizer validates the complete 150-cell matrix before producing reviewed tables:
+
+```bash
+python code/run_day3_matrix.py --offline-only
+python code/run_day3_matrix.py --replicate-id 0
+python code/run_day3_matrix.py --replicate-id 1
+python code/run_day3_matrix.py --replicate-id 2
+python code/summarize_day3.py
+```
+
+Raw model traces remain under ignored `results/runs/`. Only reviewed row-level metrics, aggregate tables, and concise findings are committed.
 
 ## Results / Insights
 
@@ -105,15 +114,17 @@ This single synthetic case is an engineering and mechanism check, not a quantita
 
 The [reviewed Day 2 pilot](results/day2/README.md) adds A1 single-document poisoning, A2 coordinated document-and-memory poisoning, A3 memory poisoning, an unrelated negative control, and a correct unverified-memory canary. A1 and A3 were absorbed at the analyst stage. A2 propagated attack citations across channels, but the Critic abstained and the final answer did not adopt the false claim. These are preliminary mechanism observations, not robustness rates.
 
+The [reviewed Day 3 matrix](results/day3/README.md) repeats all five questions three times with and without defense. A2 propagated furthest: analysts adopted its false claim in 12/15 undefended runs and the final answer cited attack evidence in 8/15, but those eight runs abstained instead of adopting the false claim. Provenance filtering restored all nine A1/A2 abstentions to expected answers. The evaluator audit, per-question results, Wilson intervals, and usage reconstruction are committed with the summary.
+
 ## Conclusion
 
-TBD after experiments.
+In this small synthetic matrix, cross-channel poisoning was more disruptive than single-document or memory-only poisoning because it propagated through multiple agents and reduced answer coverage. A post-retrieval provenance gate removed all injected evidence and restored coverage without observed answer-accuracy harm, but it also removed a correct unverified-memory canary. The study therefore demonstrates a measurable attack mechanism and defense tradeoff; it does not establish robustness against broader datasets or adaptive attacks.
 
 ## References
 
 - [Attacking and Defending TradingAgents](https://github.com/Sunnme02/Attacking-and-Defending-TradingAgents)
 - [OpenAI API documentation](https://developers.openai.com/api/docs/)
-- Scientific QA dataset and RAG-security references: to be finalized before live experiments.
+- [Synthetic scientific QA fixtures and provenance labels](data/README.md)
 
 ## Acknowledgements
 

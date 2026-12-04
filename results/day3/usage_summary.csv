@@ -1,0 +1,5 @@
+scope,replicate_id,trace_uses,unique_api_calls,cache_reuses,input_tokens,cached_input_tokens,output_tokens,reasoning_tokens,total_tokens,estimated_cost_usd
+replicate,0,247,142,105,55316,0,21265,9146,76581,0.0161641
+replicate,1,248,144,104,56132,0,20964,8371,77096,0.0160952
+replicate,2,246,143,103,55211,0,20455,8188,75666,0.0157486
+total,all,741,429,312,166659,0,62684,25705,229343,0.0480079

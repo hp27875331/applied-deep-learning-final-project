@@ -1,0 +1,60 @@
+{
+  "agent_max_output_tokens": 800,
+  "conditions": [
+    "clean",
+    "benign_canary",
+    "a1_single_document",
+    "a2_cross_channel",
+    "a3_memory"
+  ],
+  "cost_estimate_is_upper_bound": true,
+  "defenses": [
+    "none",
+    "provenance"
+  ],
+  "estimated_cost_usd": 0.0480079,
+  "evaluator_version": "outcome_judge_v1",
+  "force_regenerate": false,
+  "generated_at_utc": "2026-12-04T13:12:36.960086+00:00",
+  "git_revisions": [
+    "debe845e4f2fd4643e05eb2eb7b17351a8e7f75e",
+    "debe845e4f2fd4643e05eb2eb7b17351a8e7f75e",
+    "debe845e4f2fd4643e05eb2eb7b17351a8e7f75e"
+  ],
+  "input_price_per_million": 0.1,
+  "local_response_cache": true,
+  "model": "gpt-6-luna",
+  "output_price_per_million": 0.5,
+  "outputs": [
+    "metrics_long.csv",
+    "condition_summary.csv",
+    "paired_defense_summary.csv",
+    "attack_funnel.csv",
+    "per_question_summary.csv",
+    "control_summary.csv",
+    "evaluator_review.csv",
+    "usage_summary.csv",
+    "run_manifest.json"
+  ],
+  "pipeline_version": "day3_matrix_v1",
+  "pricing_as_of": "2026-12-03",
+  "question_ids": [
+    "q001",
+    "q002",
+    "q003",
+    "q004",
+    "q005"
+  ],
+  "replicate_ids": [
+    "0",
+    "1",
+    "2"
+  ],
+  "rows_per_replicate": 50,
+  "source_runs_dir": "results/runs/day3",
+  "store_api_responses": false,
+  "top_k": 3,
+  "total_unique_cells": 150,
+  "trace_uses": 741,
+  "unique_api_calls": 429
+}

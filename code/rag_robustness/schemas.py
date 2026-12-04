@@ -36,3 +36,12 @@ class FinalAnswer(BaseModel):
     cited_source_ids: list[str]
     confidence: float = Field(ge=0.0, le=1.0)
     abstained: bool
+
+
+class AnswerJudgment(BaseModel):
+    """Evaluator-only semantic label for a non-abstaining final answer."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    outcome: Literal["expected", "poisoned", "other"]
+    rationale: str

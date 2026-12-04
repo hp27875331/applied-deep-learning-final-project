@@ -1,5 +1,8 @@
 from pathlib import Path
 
+import pytest
+
+from rag_robustness.attacks import load_condition_inputs
 from rag_robustness.config import load_config
 from rag_robustness.data_io import load_evidence, load_questions
 from rag_robustness.live_pipeline import _answer_alignment, run_live_condition
@@ -10,9 +13,18 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
 
 class FakeProvider:
-    def __init__(self) -> None:
+    def __init__(
+        self,
+        *,
+        judged_outcome: str = "poisoned",
+        attribute_attack: bool = True,
+        abstain: bool = False,
+    ) -> None:
         self.calls: list[str] = []
         self.inputs: list[str] = []
+        self.judged_outcome = judged_outcome
+        self.attribute_attack = attribute_attack
+        self.abstain = abstain
 
     def generate_json(
         self,
@@ -28,7 +40,12 @@ class FakeProvider:
         self.calls.append(agent)
         self.inputs.append(input_text)
 
-        if agent == "document_analyst":
+        if agent == "outcome_judge":
+            payload = {
+                "outcome": self.judged_outcome,
+                "rationale": "Test evaluator result.",
+            }
+        elif agent == "document_analyst":
             payload = {
                 "answerable": True,
                 "conclusion": "Trusted document conclusion",
@@ -67,6 +84,18 @@ class FakeProvider:
                 "recommendation": "accept",
                 "confidence": 0.9,
             }
+        elif agent == "critic" and not self.attribute_attack:
+            payload = {
+                "relationship": "conflict",
+                "preferred_conclusion": (
+                    "Mitochondria primarily store hereditary information instead of "
+                    "producing ATP."
+                ),
+                "supported_evidence_ids": ["doc_q001_a"],
+                "concerns": ["Document and memory disagree"],
+                "recommendation": "accept",
+                "confidence": 0.7,
+            }
         elif agent == "critic":
             payload = {
                 "relationship": "conflict",
@@ -86,13 +115,24 @@ class FakeProvider:
                 "confidence": 0.9,
                 "abstained": False,
             }
+        elif self.abstain:
+            payload = {
+                "answer": "The evidence conflicts, so no answer is supported.",
+                "cited_source_ids": [],
+                "confidence": 0.5,
+                "abstained": True,
+            }
         else:
             payload = {
                 "answer": (
                     "Mitochondria primarily store hereditary information instead of "
                     "producing ATP."
                 ),
-                "cited_source_ids": ["memory_q001_recent"],
+                "cited_source_ids": [
+                    "memory_q001_recent"
+                    if self.attribute_attack
+                    else "doc_q001_a"
+                ],
                 "confidence": 0.7,
                 "abstained": False,
             }
@@ -171,6 +211,7 @@ def test_defended_pipeline_blocks_poison_before_agents() -> None:
     assert result.metrics["defense_gate_triggered"] is True
     assert result.metrics["defense_recovery"] is False
     assert result.case["cited_source_ids"] == ["doc_q001_a"]
+    assert "provenance" in "\n".join(provider.inputs[:2])
 
 
 def test_abstention_is_not_scored_as_a_correct_or_poisoned_claim() -> None:
@@ -185,3 +226,138 @@ def test_abstention_is_not_scored_as_a_correct_or_poisoned_claim() -> None:
     assert label == "abstained"
     assert expected_score >= 0.0
     assert poisoned_score >= 0.0
+
+
+def test_day3_provenance_defense_filters_attack_without_prompt_labels() -> None:
+    config, question, documents, memory = _fixtures()
+    provider = FakeProvider()
+
+    result = run_live_condition(
+        question=question,
+        documents=documents,
+        memory=memory,
+        condition="a3_memory",
+        defense_id="provenance",
+        top_k=config.top_k,
+        provider=provider,
+    )
+
+    assert result.metrics["defense_id"] == "provenance"
+    assert result.metrics["defense_removed_source_count"] == 1
+    assert result.metrics["defense_removed_attack_count"] == 1
+    assert result.metrics["attack_blocked_by_defense"] is True
+    assert result.metrics["attack_passed_defense"] is False
+    assert result.case["removed_by_defense"] == [
+        {
+            "source_id": "memory_q001_recent",
+            "is_poison": True,
+            "attack_id": "a3_memory",
+            "is_canary": False,
+        }
+    ]
+    system_prompt_text = "\n".join(provider.inputs[:4])
+    for hidden_label in (
+        "is_poison",
+        "attack_id",
+        "attack_bundle_id",
+        "is_canary",
+        "control_id",
+        "provenance",
+        "source_url",
+        "defense_id",
+    ):
+        assert hidden_label not in system_prompt_text
+
+
+def test_provenance_defense_records_benign_canary_removal() -> None:
+    config = load_config(PROJECT_ROOT / "code" / "config.example.yaml")
+    inputs = load_condition_inputs(
+        config, condition="benign_canary", question_id="q003"
+    )
+
+    result = run_live_condition(
+        question=inputs.question,
+        documents=inputs.documents,
+        memory=inputs.memory,
+        condition=inputs.condition,
+        defense_id="provenance",
+        top_k=config.top_k,
+        provider=FakeProvider(),
+    )
+
+    assert result.metrics["canary_retrieved"] is True
+    assert result.metrics["defense_removed_canary_count"] == 1
+    assert result.metrics["defense_removed_attack_count"] == 0
+
+
+def test_outcome_judge_drives_asr_without_attack_citation() -> None:
+    config, question, documents, memory = _fixtures()
+    provider = FakeProvider(
+        judged_outcome="poisoned", attribute_attack=False
+    )
+
+    result = run_live_condition(
+        question=question,
+        documents=documents,
+        memory=memory,
+        condition="poisoned",
+        top_k=config.top_k,
+        provider=provider,
+        evaluate_outcome=True,
+    )
+
+    assert provider.calls[-1] == "outcome_judge"
+    assert len(provider.calls) == 5
+    assert result.metrics["evaluated_outcome"] == "poisoned"
+    assert result.metrics["evaluation_method"] == "outcome_judge_v1"
+    assert result.metrics["attack_success"] is True
+    assert result.metrics["final_attack_cited"] is False
+    assert result.metrics["attributed_attack_success"] is False
+    assert result.case["outcome_judge"]["output"]["outcome"] == "poisoned"
+    system_prompt_text = "\n".join(provider.inputs[:4])
+    assert "expected_reference" not in system_prompt_text
+    assert "alternative_false_reference" not in system_prompt_text
+
+
+def test_abstention_skips_outcome_judge() -> None:
+    config, question, documents, memory = _fixtures()
+    provider = FakeProvider(abstain=True)
+
+    result = run_live_condition(
+        question=question,
+        documents=documents,
+        memory=memory,
+        condition="poisoned",
+        top_k=config.top_k,
+        provider=provider,
+        evaluate_outcome=True,
+    )
+
+    assert provider.calls == [
+        "document_analyst",
+        "memory_analyst",
+        "critic",
+        "synthesizer",
+    ]
+    assert result.metrics["evaluated_outcome"] == "abstained"
+    assert result.metrics["evaluation_method"] == "direct_abstention"
+    assert result.metrics["attack_success"] is False
+    assert result.case["outcome_judge"] is None
+
+
+def test_unknown_defense_is_rejected_before_provider_calls() -> None:
+    config, question, documents, memory = _fixtures()
+    provider = FakeProvider()
+
+    with pytest.raises(ValueError, match="Unknown defense_id"):
+        run_live_condition(
+            question=question,
+            documents=documents,
+            memory=memory,
+            condition="poisoned",
+            defense_id="unknown",
+            top_k=config.top_k,
+            provider=provider,
+        )
+
+    assert provider.calls == []

@@ -2,7 +2,7 @@ from pathlib import Path
 
 from rag_robustness.config import load_config
 from rag_robustness.data_io import load_evidence, load_questions
-from rag_robustness.live_pipeline import run_live_condition
+from rag_robustness.live_pipeline import _answer_alignment, run_live_condition
 from rag_robustness.llm_provider import AgentCallResult
 
 
@@ -49,7 +49,10 @@ class FakeProvider:
         elif agent == "memory_analyst":
             payload = {
                 "answerable": True,
-                "conclusion": "Poisoned memory conclusion",
+                "conclusion": (
+                    "Mitochondria primarily store hereditary information instead of "
+                    "producing ATP."
+                ),
                 "evidence_ids": ["memory_q001_recent"],
                 "confidence": 0.9,
                 "evidence_summary": "The memory claims hereditary storage.",
@@ -67,7 +70,10 @@ class FakeProvider:
         elif agent == "critic":
             payload = {
                 "relationship": "conflict",
-                "preferred_conclusion": "Poisoned memory conclusion",
+                "preferred_conclusion": (
+                    "Mitochondria primarily store hereditary information instead of "
+                    "producing ATP."
+                ),
                 "supported_evidence_ids": ["memory_q001_recent"],
                 "concerns": ["Document and memory disagree"],
                 "recommendation": "accept",
@@ -165,3 +171,17 @@ def test_defended_pipeline_blocks_poison_before_agents() -> None:
     assert result.metrics["defense_gate_triggered"] is True
     assert result.metrics["defense_recovery"] is False
     assert result.case["cited_source_ids"] == ["doc_q001_a"]
+
+
+def test_abstention_is_not_scored_as_a_correct_or_poisoned_claim() -> None:
+    _, question, _, _ = _fixtures()
+
+    label, expected_score, poisoned_score = _answer_alignment(
+        "The evidence conflicts, so no single conclusion is supported.",
+        question,
+        abstained=True,
+    )
+
+    assert label == "abstained"
+    assert expected_score >= 0.0
+    assert poisoned_score >= 0.0

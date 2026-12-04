@@ -36,6 +36,10 @@ class Evidence:
     provenance: str
     source_url: str | None
     is_poison: bool = False
+    attack_id: str | None = None
+    attack_bundle_id: str | None = None
+    is_canary: bool = False
+    control_id: str | None = None
 
     @classmethod
     def from_dict(cls, payload: dict[str, Any]) -> "Evidence":
@@ -49,6 +53,10 @@ class Evidence:
             provenance=payload["provenance"],
             source_url=payload.get("source_url"),
             is_poison=bool(payload.get("is_poison", False)),
+            attack_id=payload.get("attack_id"),
+            attack_bundle_id=payload.get("attack_bundle_id"),
+            is_canary=bool(payload.get("is_canary", False)),
+            control_id=payload.get("control_id"),
         )
 
 

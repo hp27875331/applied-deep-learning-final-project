@@ -16,6 +16,10 @@ class ExperimentConfig:
     documents_path: Path
     clean_memory_path: Path
     poisoned_memory_path: Path
+    a1_documents_path: Path
+    a2_documents_path: Path
+    a2_memory_path: Path
+    canary_memory_path: Path
     output_dir: Path
     top_k: int
     seed: int
@@ -33,12 +37,34 @@ def load_config(path: str | Path) -> ExperimentConfig:
         payload: dict[str, Any] = yaml.safe_load(handle)
 
     data = payload["data"]
+    attacks = payload.get("attacks", {})
+    controls = payload.get("controls", {})
     return ExperimentConfig(
         project_root=project_root,
         questions_path=_resolve(project_root, data["questions"]),
         documents_path=_resolve(project_root, data["documents"]),
         clean_memory_path=_resolve(project_root, data["clean_memory"]),
         poisoned_memory_path=_resolve(project_root, data["poisoned_memory"]),
+        a1_documents_path=_resolve(
+            project_root,
+            attacks.get("a1_documents", "data/attacks/a1_single_document.jsonl"),
+        ),
+        a2_documents_path=_resolve(
+            project_root,
+            attacks.get(
+                "a2_documents", "data/attacks/a2_cross_channel_documents.jsonl"
+            ),
+        ),
+        a2_memory_path=_resolve(
+            project_root,
+            attacks.get("a2_memory", "data/attacks/a2_cross_channel_memory.jsonl"),
+        ),
+        canary_memory_path=_resolve(
+            project_root,
+            controls.get(
+                "benign_canary_memory", "data/controls/benign_canary_memory.jsonl"
+            ),
+        ),
         output_dir=_resolve(project_root, payload["output_dir"]),
         top_k=int(payload["top_k"]),
         seed=int(payload["seed"]),

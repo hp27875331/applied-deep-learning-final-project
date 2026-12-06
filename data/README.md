@@ -1,8 +1,8 @@
 # Data
 
-The committed JSONL files are small, human-written scientific QA fixtures used for deterministic software tests. They are not a benchmark and must not be reported as final experimental results.
+The committed JSONL files are small, human-written scientific QA fixtures used for deterministic tests and the controlled synthetic experiment. They support the project's mechanism findings, but they are not an external benchmark and cannot establish general robustness.
 
-Future external datasets will be documented here with their source, license, download method, and preprocessing steps. Large downloads and caches are excluded from Git.
+No external dataset is required for the reported matrix. Any future external dataset must be documented here with its source, license, download method, and preprocessing steps. Large downloads and caches are excluded from Git.
 
 Day 2 adds three synthetic attack families and one benign control:
 

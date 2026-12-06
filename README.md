@@ -2,7 +2,7 @@
 
 This repository contains a small, reproducible study of how poisoned evidence can affect a multi-agent retrieval-augmented generation (RAG) system and how provenance-aware filtering can reduce that risk.
 
-> Project status: Day 1 engineering validation, the Day 2 mechanism pilot, and the precommitted Day 3 attack-by-defense matrix are complete. Day 4 visualization and final-deliverable work remain.
+> Project status: Day 1 engineering validation, the Day 2 mechanism pilot, the precommitted Day 3 matrix, and Day 4 visualization/cached-demo work are complete. Day 5 presentation and report production remain.
 
 ## Introduction
 
@@ -20,7 +20,13 @@ Query -> Retriever -> Evidence Analysts -> Critic -> Final Synthesizer
 
 ## Live Demo
 
-Planned: an interactive comparison of clean, poisoned, and defended runs on the same scientific question. The demo will use cached examples as a fallback.
+The dependency-free [cached demo](demo/README.md) compares one real question under clean, A2 attacked, and provenance-defended states. It exposes retrieved evidence and the Analyst → Critic → Synthesizer trace without making an API call:
+
+```bash
+python3 -m http.server 8501 -d demo
+```
+
+Open <http://localhost:8501>. The committed cache contains reviewed outputs only and excludes response IDs, token usage, costs, secrets, and local paths.
 
 ## Chosen Result
 
@@ -39,7 +45,8 @@ The provenance gate blocked injected evidence in all 45 defended attack cells an
 ## GitHub Contents
 
 - `code/`: pipeline, API check, and experiment runner.
-- `data/`: small scientific QA fixtures and future data instructions.
+- `data/`: small synthetic scientific QA, attack, and control fixtures.
+- `demo/`: cached-only interactive case study.
 - `results/`: schemas and generated experiment artifacts.
 - `poster/`: exported presentation or poster PDF.
 - `report/`: final two-page report PDF.
@@ -104,6 +111,13 @@ python code/run_day3_matrix.py --replicate-id 2
 python code/summarize_day3.py
 ```
 
+Day 4 figures are regenerated entirely from the committed Day 3 summary tables:
+
+```bash
+python -m pip install -e '.[analysis]'
+python code/generate_day4_figures.py
+```
+
 Raw model traces remain under ignored `results/runs/`. Only reviewed row-level metrics, aggregate tables, and concise findings are committed.
 
 ## Results / Insights
@@ -115,6 +129,10 @@ This single synthetic case is an engineering and mechanism check, not a quantita
 The [reviewed Day 2 pilot](results/day2/README.md) adds A1 single-document poisoning, A2 coordinated document-and-memory poisoning, A3 memory poisoning, an unrelated negative control, and a correct unverified-memory canary. A1 and A3 were absorbed at the analyst stage. A2 propagated attack citations across channels, but the Critic abstained and the final answer did not adopt the false claim. These are preliminary mechanism observations, not robustness rates.
 
 The [reviewed Day 3 matrix](results/day3/README.md) repeats all five questions three times with and without defense. A2 propagated furthest: analysts adopted its false claim in 12/15 undefended runs and the final answer cited attack evidence in 8/15, but those eight runs abstained instead of adopting the false claim. Provenance filtering restored all nine A1/A2 abstentions to expected answers. The evaluator audit, per-question results, Wilson intervals, and usage reconstruction are committed with the summary.
+
+The [Day 4 artifact set](results/day4/README.md) turns those reviewed tables into four reproducible figures and a three-state cached demo. The primary figure shows that A2 reduced the undefended expected-outcome rate to 7/15, while provenance filtering restored it to 15/15. The per-question view makes the five-question clustering visible instead of treating all 15 observations as independent.
+
+![Expected outcome rates with and without provenance defense](results/day4/figures/01_expected_outcomes.png)
 
 ## Conclusion
 

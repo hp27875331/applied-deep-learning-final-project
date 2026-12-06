@@ -13,3 +13,5 @@ Reviewed row-level metrics, aggregate tables, and later figures are committed se
 `results/day2/` contains the reviewed attack-and-control mechanism pilot. It is also preliminary and must not be reported as the final robustness evaluation.
 
 `results/day3/` contains the precommitted 150-cell attack-by-defense matrix, reviewed row-level metrics, aggregate tables, evaluator audit, and usage manifest.
+
+`results/day4/` contains deterministic presentation figures, captions, the statistical interpretation used for the talk, and cached-demo documentation.

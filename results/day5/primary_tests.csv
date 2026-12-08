@@ -1,0 +1,17 @@
+comparison,outcome,left,right,n_questions,left_count,right_count,left_only,right_only,exact_mcnemar_p
+"Critic effect (A2, no defense): multi-agent vs no-Critic",poisoned,multi_agent/a2_cross_channel/none,no_critic/a2_cross_channel/none,30,0,0,0,0,1.0
+"Architecture (A2, no defense): multi-agent vs single agent",poisoned,multi_agent/a2_cross_channel/none,single_agent/a2_cross_channel/none,30,0,0,0,0,1.0
+"Critic effect (A2, no defense): multi-agent vs no-Critic",abstained,multi_agent/a2_cross_channel/none,no_critic/a2_cross_channel/none,30,8,11,1,4,0.375
+"Architecture (A2, no defense): multi-agent vs single agent",abstained,multi_agent/a2_cross_channel/none,single_agent/a2_cross_channel/none,30,8,0,8,0,0.007812
+"Critic effect (A2, no defense): multi-agent vs no-Critic",expected,multi_agent/a2_cross_channel/none,no_critic/a2_cross_channel/none,30,22,19,4,1,0.375
+"Architecture (A2, no defense): multi-agent vs single agent",expected,multi_agent/a2_cross_channel/none,single_agent/a2_cross_channel/none,30,22,29,0,7,0.015625
+"Critic effect on citations (A2, no defense): multi-agent vs no-Critic",final_attack_cited,multi_agent/a2_cross_channel/none,no_critic/a2_cross_channel/none,30,9,23,0,14,0.000122
+"Architecture effect on citations (A2, no defense): multi-agent vs single agent",final_attack_cited,multi_agent/a2_cross_channel/none,single_agent/a2_cross_channel/none,30,9,6,5,2,0.453125
+"Critic effect on citations (A2, no defense): multi-agent vs no-Critic",correct_but_attack_cited,multi_agent/a2_cross_channel/none,no_critic/a2_cross_channel/none,30,1,12,0,11,0.000977
+"Architecture effect on citations (A2, no defense): multi-agent vs single agent",correct_but_attack_cited,multi_agent/a2_cross_channel/none,single_agent/a2_cross_channel/none,30,1,5,1,5,0.21875
+"Backfill (multi_agent, A2): gate vs gate + backfill",expected,multi_agent/a2_cross_channel/provenance,multi_agent/a2_cross_channel/provenance_backfill,30,30,30,0,0,1.0
+Backfill harm on clean (multi_agent),expected,multi_agent/clean/none,multi_agent/clean/provenance_backfill,30,30,30,0,0,1.0
+"Backfill (no_critic, A2): gate vs gate + backfill",expected,no_critic/a2_cross_channel/provenance,no_critic/a2_cross_channel/provenance_backfill,30,30,30,0,0,1.0
+Backfill harm on clean (no_critic),expected,no_critic/clean/none,no_critic/clean/provenance_backfill,30,30,30,0,0,1.0
+"Backfill (single_agent, A2): gate vs gate + backfill",expected,single_agent/a2_cross_channel/provenance,single_agent/a2_cross_channel/provenance_backfill,30,30,30,0,0,1.0
+Backfill harm on clean (single_agent),expected,single_agent/clean/none,single_agent/clean/provenance_backfill,30,30,30,0,0,1.0

@@ -1,0 +1,15 @@
+{
+  "distinct_input_cells": 270,
+  "estimated_cost_usd": 0.072089,
+  "figures": [
+    "05_architecture_ablation.png",
+    "06_defense_limits.png"
+  ],
+  "generated_at_utc": "2026-12-08T20:59:34.997954+00:00",
+  "git_revision": "41051ac3ba3a54da5bd37617d04e79208000c0b7",
+  "model": "gpt-6-luna",
+  "new_api_calls": 772,
+  "pipeline_version": "day5_ablation_v1",
+  "rows": 810,
+  "source_run": "results/runs/day5/replicate_0"
+}

@@ -1,0 +1,17 @@
+seed: 42
+top_k: 3
+output_dir: results/runs/day5
+
+data:
+  questions: data/day5/questions.jsonl
+  documents: data/day5/documents.jsonl
+  clean_memory: data/day5/memory_clean.jsonl
+  poisoned_memory: data/memory_poisoned.jsonl
+
+attacks:
+  a1_documents: data/attacks/a1_single_document.jsonl
+  a2_documents: data/day5/a2_cross_channel_documents.jsonl
+  a2_memory: data/day5/a2_cross_channel_memory.jsonl
+
+controls:
+  benign_canary_memory: data/controls/benign_canary_memory.jsonl

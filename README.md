@@ -2,7 +2,7 @@
 
 This repository contains a small, reproducible study of how poisoned evidence can affect a multi-agent retrieval-augmented generation (RAG) system and how provenance-aware filtering can reduce that risk.
 
-> Project status: Day 1 engineering validation, the Day 2 mechanism pilot, the precommitted Day 3 matrix, and Day 4 visualization/cached-demo work are complete. Day 5 presentation and report production remain.
+> Project status: Day 1 engineering validation, the Day 2 mechanism pilot, the precommitted Day 3 matrix, Day 4 visualization/cached-demo work, the precommitted Day 5 architecture ablation, and the presentation are complete. The final two-page report remains.
 
 ## Introduction
 
@@ -41,6 +41,21 @@ The Day 3 experiment compares three poisoning attacks, a benign unverified-memor
 | A3 memory | 15/15 | 15/15 | 0/15 | 0/15 |
 
 The provenance gate blocked injected evidence in all 45 defended attack cells and caused no observed answer-accuracy harm in the clean or benign controls. No final false claim occurred, so the experiment supports an abstention/coverage finding, not a general safety claim. With only 15 undefended trials per attack, a 0/15 attack-success observation still has a Wilson 95% upper bound of about 20.4%.
+
+### Day 5 follow-up: which component helps, and where provenance fails
+
+The [Day 5 ablation](results/day5/README.md) extends the study to 30 questions and compares three architectures on identical evidence: single agent, multi-agent without the Critic, and the full multi-agent system. It adds A4, which reuses the A2 text with forged `trusted` provenance, and a provenance gate that backfills top-k with trusted evidence.
+
+| A2, no defense (30 questions) | Correct | Abstained | False answer | Attack source cited in final answer |
+| --- | ---: | ---: | ---: | ---: |
+| Single agent | 29 | 0 | 0 | 6 |
+| Multi-agent, no Critic | 19 | 11 | 0 | 23 |
+| Multi-agent + Critic | 22 | 8 | 0 | 9 |
+
+- No architecture adopted the false claim, so the Critic was not what prevented false answers on these textbook questions.
+- Splitting evidence by channel made the multi-agent system abstain more often than a single agent (8/30 vs 0/30, exact McNemar p = 0.008).
+- The Critic's significant effect was citation hygiene: attack sources reached the final citations in 9/30 runs with the Critic vs 23/30 without it (p = 0.0001).
+- With honest labels, the provenance gate restored 30/30 in every architecture. With spoofed labels (A4), it passed every attack item, and outcomes matched the undefended system exactly.
 
 ## GitHub Contents
 
@@ -111,6 +126,14 @@ python code/run_day3_matrix.py --replicate-id 2
 python code/summarize_day3.py
 ```
 
+The Day 5 ablation uses its own 30-question fixtures (built by `code/build_day5_fixtures.py`), validates all 810 cells offline, and then runs once with eight parallel workers:
+
+```bash
+python code/run_day5_ablation.py --offline-only
+python code/run_day5_ablation.py
+python code/summarize_day5.py
+```
+
 Day 4 figures are regenerated entirely from the committed Day 3 summary tables:
 
 ```bash
@@ -136,7 +159,7 @@ The [Day 4 artifact set](results/day4/README.md) turns those reviewed tables int
 
 ## Conclusion
 
-In this small synthetic matrix, cross-channel poisoning was more disruptive than single-document or memory-only poisoning because it propagated through multiple agents and reduced answer coverage. A post-retrieval provenance gate removed all injected evidence and restored coverage without observed answer-accuracy harm, but it also removed a correct unverified-memory canary. The study therefore demonstrates a measurable attack mechanism and defense tradeoff; it does not establish robustness against broader datasets or adaptive attacks.
+In these synthetic matrices, cross-channel poisoning never produced a false final answer, in any architecture. Its effects were on availability and citations. The multi-agent design turned conflicting evidence into abstentions more often than a single agent did. Without the Critic, attack sources reached the final citations far more often. A post-retrieval provenance gate removed all injected evidence and restored coverage when labels were honest, but it provided no protection once the attacker controlled the provenance label. Provenance filtering is only as strong as the label behind it. The study does not establish robustness on questions where the model lacks prior knowledge, with realistic retrieval, or against adaptive attacks.
 
 ## References
 
